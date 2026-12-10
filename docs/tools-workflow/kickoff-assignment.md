@@ -247,9 +247,14 @@ the noreply address.
 ### Step 5: Create Your Working Branch
 
 Create a new branch for every assignment, named
-`submission/<assignment>/<your-github-username>`:
+`submission/<assignment>/<your-github-username>`. Always start from an up to
+date `main`, never from the branch of your previous assignment:
 
 ```bash
+# Start from the current state of main
+git checkout main
+git pull
+
 # Create and switch to a new branch for your work
 git checkout -b submission/kickoff/[your-github-username]
 
@@ -258,7 +263,8 @@ git checkout -b submission/kickoff/octocat
 ```
 
 :::warning Do not work on main
-Never commit your assignments to `main`. Your own work lives on assignment
+Every assignment branch starts from `main`, but you never commit to `main`
+yourself. Your own work lives on assignment
 branches and reaches `main` through a reviewed pull request. See
 [Submission Workflow](./submission-workflow.md) for the reason behind this.
 :::

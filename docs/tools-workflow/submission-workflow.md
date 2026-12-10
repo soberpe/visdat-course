@@ -119,6 +119,51 @@ assignment, and it can no longer be reviewed. A fresh branch keeps your pull
 request limited to the work it is about.
 :::
 
+### Your previous assignment is not merged yet
+
+This is the usual situation: you start a new assignment while the pull request
+of the previous one is still waiting for review. Your previous work is then
+missing on `main`, and it is tempting to create the new branch from the old
+assignment branch instead, so that nothing seems lost.
+
+Don't. Your previous work is safe on its own branch and reaches `main` through
+its own pull request. A new branch created from the old one carries all the old
+commits along, so the new pull request shows the previous assignment again, and
+merging it would bring that work into `main` a second time, unreviewed.
+
+Before you create a new branch, check where you are:
+
+```bash
+git branch --show-current
+```
+
+It has to print `main`. If it prints the name of an assignment branch, run
+`git checkout main` and `git pull` first.
+
+### If your pull request contains an older assignment
+
+If you already created the branch from an older assignment branch, your pull
+request lists files from that assignment as well. You can move your new commits
+onto `main` without losing anything. Here the new branch is the FEM challenge,
+and it was created from the IMU workshop branch:
+
+```bash
+git checkout submission/fem-challenge/your-github-username
+
+# Take the commits that are on this branch but not on the IMU branch,
+# and replay them on top of main
+git fetch origin
+git rebase --onto origin/main submission/imu-workshop/your-github-username
+
+git push --force-with-lease
+```
+
+Replace the two branch names with yours: first the branch you are fixing, then
+the branch you created it from. The push needs `--force-with-lease`, because the
+rebase rewrote the history of your branch. Your pull request updates itself and
+then shows only the new assignment. Since every assignment lives in its own
+folder, the rebase usually runs without conflicts.
+
 ## Submitting
 
 1. Commit your work in small steps while you are working, not once at the end.
@@ -178,6 +223,7 @@ Before you open a pull request:
 - [ ] I am working in the submissions repository, not in the course material
 - [ ] All my changes are inside `submissions/<my-github-username>/`
 - [ ] My branch was created from an up to date `main`
+- [ ] My pull request shows only files of this assignment
 - [ ] My commits carry my real name and a protected email address
 - [ ] No template placeholders are left in my files
 - [ ] No file is larger than 5 MB
