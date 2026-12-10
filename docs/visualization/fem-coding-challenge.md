@@ -341,23 +341,6 @@ your boundary conditions removed the right rows and columns.
 
 ---
 
-### Challenge E: Material Comparison (Beginner)
-
-**Goal:** Compare different materials
-
-**Materials:**
-- Steel: $E = 200$ GPa
-- Aluminum: $E = 70$ GPa
-- Titanium: $E = 110$ GPa
-
-**Requirements:**
-- Solve for all three materials
-- Plot all three deformed shapes on same plot (different colors)
-- Create a bar chart: material vs. maximum displacement
-- Which material is stiffest?
-
----
-
 ## Submission
 
 By the end of Block 3, push to the submissions repository, on a branch named
