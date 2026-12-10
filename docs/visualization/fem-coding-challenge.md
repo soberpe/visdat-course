@@ -182,45 +182,40 @@ adds the same amount again.
 
 ---
 
-## Block 2: Code Review & Improvement (45 min)
-
-### Phase 1: Musical Chairs (15 min)
+## Code Review: Musical Chairs (10 min)
 
 **Everyone stand up!**
 
 1. Leave your laptop at your desk with your code visible
-2. Move to the next desk (clockwise around the room)
+2. Move to the next desk (clockwise around the room), only once
 3. You now see someone else's FEM code
 
-**Your task (10 minutes):**
+**Your task:**
 - Read their code carefully
 - Write down on paper:
   - ✓ 2 things they did well
   - 3 things that could be improved
   - 1 extension idea
 
-**Don't change their code yet!**
+**Don't change their code!** Leave your notes on their desk and go back to
+your own.
 
 ---
 
-### Phase 2: Discussion (5 min)
+## Free Work: Improve or Extend (rest of the time)
 
-Return to your own desk. Your reviewer left notes for you!
+Read the notes your reviewer left for you and discuss them with your partner.
+Then choose **ONE** of the two options:
 
-**Read the feedback. Do you:**
-- Agree with the improvements?
-- Understand the suggestions?
-- Have questions?
+- **Option 1: Improve your code** with a suggestion from the review
+- **Option 2: Extend your solver** with one of the challenges below
 
-Discuss with your original partner!
+You don't have to do both.
 
----
+### Option 1: Improve Your Code
 
-### Phase 3: Implementation (25 min)
-
-**Choose ONE improvement from the feedback and implement it.**
-
-Ideas might include:
+Choose one improvement from the feedback and implement it. Ideas might
+include:
 - Add comments explaining each step
 - Create functions for repeated code
 - Add error checking (what if L=0?)
@@ -228,16 +223,11 @@ Ideas might include:
 - Add units to print statements
 - Improve the plot (labels, legend, grid)
 
-**Deliverable:**
-- Improved code
-- Screenshot of visualization
-- One sentence: "We improved ___ because ___"
+Write one sentence at the top of your file: "We improved ___ because ___"
 
 ---
 
-## Block 3: Extension Challenges (45 min)
-
-### Instructions
+### Option 2: Extension Challenges
 
 Pick **ONE** challenge and implement it from scratch:
 
@@ -270,7 +260,7 @@ Pick **ONE** challenge and implement it from scratch:
 **Requirements:**
 - Modify force vector F
 - Solve and visualize
-- Compare to your result from Block 1 (same bar, all 1000 N at node 2)
+- Compare to your first result (same bar, all 1000 N at node 2)
 
 **Question:** How does the displacement along the bar change?
 
@@ -343,18 +333,18 @@ your boundary conditions removed the right rows and columns.
 
 ## Submission
 
-By the end of Block 3, push to the submissions repository, on a branch named
-`submission/fem-challenge/<your-github-username>`:
+By the end of the workshop, push to the submissions repository, on a branch
+named `submission/fem-challenge/<your-github-username>`:
 
 ```
 submissions/<your-github-username>/04-fem-challenge/
 ├── fem_1d_bar.py           (Your original FEM from Block 1)
-├── fem_improved.py         (After code review, Block 2)
-├── fem_challenge_X.py      (Your chosen challenge, Block 3)
 ├── visualization_1.png     (From Block 1)
-├── visualization_2.png     (From Block 2)
-└── visualization_3.png     (From Block 3)
+├── fem_improved.py         (Option 1) or fem_challenge_X.py (Option 2)
+└── visualization_2.png     (From the option you chose)
 ```
+
+You submit only the option you worked on, not both.
 
 Create a Pull Request with title: `FEM Challenge - [Your Name]`. The workflow is
 described in [Submission Workflow](../tools-workflow/submission-workflow.md).
@@ -370,7 +360,7 @@ By completing this workshop, you've:
 - ✓ Applied boundary conditions correctly
 - ✓ Debugged and improved code through peer review
 - ✓ Visualized structural analysis results
-- ✓ Extended a basic solver to more complex scenarios
+- ✓ Improved or extended a basic solver
 
 **Most importantly: You can now read and modify FEM code with confidence!**
 
