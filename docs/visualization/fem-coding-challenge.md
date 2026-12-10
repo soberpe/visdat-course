@@ -270,7 +270,7 @@ Pick **ONE** challenge and implement it from scratch:
 **Requirements:**
 - Modify force vector F
 - Solve and visualize
-- Compare to Challenge A
+- Compare to your result from Block 1 (same bar, all 1000 N at node 2)
 
 **Question:** How does the displacement along the bar change?
 
@@ -296,14 +296,19 @@ Pick **ONE** challenge and implement it from scratch:
 
 **Concept:** Each node can move in $x$ and $y$ directions ($u_x$, $u_y$). Bar elements resist only axial forces, but are oriented at angles requiring coordinate transformation.
 
+The structure is a wall bracket: two bars hold a load away from a wall.
+
 ```
-        Node 1 (0, 1)
-           |
-           | Element 1 (vertical)
-           |
-  Node 0 (0,0) -------- Node 2 (1, 0)
-         fixed      Element 2 (horizontal)
-                      → Force F
+  wall
+   |  Node 1 (0, 1)
+   |  o
+   |  |  \
+   |  |    \  Element 2 (diagonal)
+   |  |      \
+   |  o--------o Node 2 (1, 0)
+   |  Node 0     Element 1 (horizontal)
+   |  (0, 0)     |
+                 ↓ Force F
 ```
 
 **Requirements:**
@@ -312,8 +317,19 @@ Pick **ONE** challenge and implement it from scratch:
 - Element stiffness in local coordinates (along bar axis)
 - Transformation to global coordinates using rotation matrices
 - Global stiffness matrix is $6 \times 6$ (3 nodes × 2 DOF/node)
-- Apply BCs: Node 0 fixed ($u_x=0$, $u_y=0$)
-- Load: Force $F$ in $x$-direction at Node 2
+- Apply BCs: Node 0 and Node 1 are fixed to the wall ($u_x=0$, $u_y=0$ at both)
+- Load: Force $F = 1000$ N downwards ($-y$) at Node 2
+
+**Check your result with equilibrium at Node 2:** the diagonal bar carries
+$\sqrt{2} \cdot F \approx 1414$ N in tension, the horizontal bar $F = 1000$ N in
+compression. Compute the bar forces from your displacements and compare.
+
+:::tip If `solve` reports a singular matrix
+A singular stiffness matrix means that some node can move without stretching
+any bar, so nothing resists the load. A bar only resists motion along its own
+axis. Check that every free node is held in two different directions, and that
+your boundary conditions removed the right rows and columns.
+:::
 
 **Key equations:**
 - Local stiffness: $\mathbf{k}_{\text{local}} = \frac{EA}{L} \begin{bmatrix} 1 & -1 \\ -1 & 1 \end{bmatrix}$ (same as 1D!)
