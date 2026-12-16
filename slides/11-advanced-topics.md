@@ -24,7 +24,7 @@ the final assignment.
 # Today
 
 1. **Build systems**: what CMake does, and why you meet it as a Python user
-2. **Parallelization**: the GIL, and the four ways around it
+2. **Parallelization**: the GIL, the four ways around it, and profiling first
 3. **Final assignment**: scope, deliverables, dates
 
 ---
@@ -398,9 +398,111 @@ python -m cProfile -s cumtime my_script.py | head -20
 > that actually costs the time, and it is usually not the one you suspected.
 
 <!--
-This is the most useful slide of the block. Run the profiler on something from
-the data processing lecture, and the time usually goes into read_csv, not into
-the loop everyone was worried about.
+Then straight into the example. The script is on the course page under
+Parallelization, Profiling, and as a download in static/code/profiling.
+-->
+
+---
+
+# A ride report: which function is slow?
+
+<div class="cols">
+<div>
+
+```python
+def add_distance(ride):
+    distance = [0.0]
+    for i in range(1, len(ride)):
+        dt = (ride.loc[i, "timestamp"]
+              - ride.loc[i - 1, "timestamp"])
+        v = ride.loc[i, "speed_kmh"] / 3.6
+        distance.append(distance[-1] + v * dt)
+    ride["distance_m"] = distance
+    return ride
+```
+
+</div>
+<div>
+
+```python
+def find_brake_events(ride, threshold=5.0):
+    pressure = ride["brake_front_bar"].to_numpy()
+    events, start = [], None
+    for i, p in enumerate(pressure):
+        if p > threshold and start is None:
+            start = i
+        elif p <= threshold and start is not None:
+            events.append((start, i))
+            start = None
+    return events
+```
+
+</div>
+</div>
+
+<p class="note">Plus read_csv and a groupby. 55,000 samples of motorcycle_ride.csv.</p>
+
+<!--
+Ask the room before showing the answer: hands up for the left one, hands up
+for the right one. Most pick find_brake_events, because it has branches and
+looks like a Numba example. Both loops run over all rows.
+-->
+
+---
+
+# What cProfile says
+
+```python
+with cProfile.Profile() as profiler:
+    ride_report.main()
+pstats.Stats(profiler).strip_dirs().sort_stats("cumtime").print_stats("ride_report")
+```
+
+```text
+ncalls  tottime  cumtime  filename:lineno(function)
+     1    0.000    2.821  ride_report.py:57(main)
+     1    0.113    2.757  ride_report.py:23(add_distance)
+     1    0.000    0.044  ride_report.py:17(load_ride)
+     1    0.000    0.010  ride_report.py:48(mode_summary)
+     1    0.004    0.004  ride_report.py:34(find_brake_events)
+```
+
+**98 percent** in `add_distance`. The brake loop: **4 ms**.
+
+<!--
+cumtime includes everything the function calls, tottime only the function
+itself. One level down, sorted by tottime, the culprit is pandas'
+indexing.py __getitem__, called 164,880 times: three .loc accesses per row.
+Each costs a few microseconds of argument checking. The brake loop is fast
+because it runs over a NumPy array, not over the DataFrame.
+-->
+
+---
+
+# The fix is four lines, not a process pool
+
+```python
+def add_distance(ride):
+    dt = ride["timestamp"].diff().fillna(0.0)
+    v = ride["speed_kmh"] / 3.6
+    ride["distance_m"] = (v * dt).cumsum()
+    return ride
+```
+
+| `add_distance` | Time |
+|---|---|
+| Loop with `.loc` | 546 ms |
+| `diff` and `cumsum` | **1.6 ms** |
+
+Same result to the last digit, **350x** faster. Profile again: now `read_csv`
+is the largest item, and the whole analysis is faster than `import pandas`.
+
+<!--
+This is the punchline for the parallelization block: after the fix there is
+nothing left to parallelize. Numba on find_brake_events would have sped up
+4 ms of a 3 second program. Times measured without the profiler; with it,
+the slow version takes 2.8 s instead of 0.55 s, because the profiler adds
+cost to every call. Trust the ranking, not the absolute numbers.
 -->
 
 ---
