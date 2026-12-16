@@ -716,6 +716,219 @@ stresses = parallel_stress_computation(displacements, E, A)
 4. First call is slow (JIT compilation), subsequent calls are fast
 :::
 
+## Profiling: Measure Before You Parallelize
+
+Every technique on this page makes code more complicated. Before you pay that
+price, find out where the time actually goes. The tool for that ships with
+Python: **cProfile** records every function call, how often it happened and how
+long it took.
+
+### The example: a ride report
+
+The script [`ride_report.py`](pathname:///code/profiling/ride_report.py) reads
+`data/motorcycle_ride.csv`, the log from the
+[pandas chapter](../data-processing/pandas-fundamentals.md), and prints a short
+report. Save it in your submissions repository, next to the course clone, so
+that the default path `../visdat-course/data/motorcycle_ride.csv` works.
+
+```python
+def load_ride(path):
+    """Read the log and drop rows without speed."""
+    ride = pd.read_csv(path)
+    return ride.dropna(subset=["speed_kmh"]).reset_index(drop=True)
+
+
+def add_distance(ride):
+    """Distance travelled in metres, integrated from speed and time."""
+    distance = [0.0]
+    for i in range(1, len(ride)):
+        dt = ride.loc[i, "timestamp"] - ride.loc[i - 1, "timestamp"]
+        v = ride.loc[i, "speed_kmh"] / 3.6
+        distance.append(distance[-1] + v * dt)
+    ride["distance_m"] = distance
+    return ride
+
+
+def find_brake_events(ride, threshold_bar=5.0):
+    """Start and end index of every phase with front brake above threshold."""
+    pressure = ride["brake_front_bar"].to_numpy()
+    events = []
+    start = None
+    for i, p in enumerate(pressure):
+        if p > threshold_bar and start is None:
+            start = i
+        elif p <= threshold_bar and start is not None:
+            events.append((start, i))
+            start = None
+    return events
+
+
+def mode_summary(ride):
+    """Mean speed, max lean and time per ride mode."""
+    return ride.groupby("ride_mode").agg(
+        mean_speed_kmh=("speed_kmh", "mean"),
+        max_lean_deg=("lean_deg", lambda s: s.abs().max()),
+        samples=("speed_kmh", "size"),
+    )
+```
+
+:::tip Guess first
+Before you read on, decide which function you would speed up. Most people pick
+`find_brake_events`: it is an explicit Python loop over all 55,000 samples with
+branches inside, a textbook candidate for Numba.
+:::
+
+### Running cProfile from the command line
+
+No change to the code is needed. Run the script through the profiler and sort
+by cumulative time:
+
+```bash
+python -m cProfile -s cumtime ride_report.py
+```
+
+The output lists every function that was called, including everything inside
+pandas. The top of it:
+
+```text
+         8790165 function calls (8782287 primitive calls) in 2.996 seconds
+
+   Ordered by: cumulative time
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+    428/1    0.002    0.000    2.996    2.996 {built-in method builtins.exec}
+        1    0.000    0.000    2.996    2.996 ride_report.py:1(<module>)
+        1    0.000    0.000    2.699    2.699 ride_report.py:57(main)
+        1    0.109    0.109    2.641    2.641 ride_report.py:23(add_distance)
+   164880    0.394    0.000    2.486    0.000 indexing.py:1177(__getitem__)
+   164887    0.188    0.000    0.648    0.000 indexing.py:2801(check_dict_or_set_indexers)
+   ...
+```
+
+The columns:
+
+| Column | Meaning |
+|---|---|
+| `ncalls` | How often the function was called |
+| `tottime` | Time spent in the function itself, without the functions it calls |
+| `cumtime` | Time spent in the function including everything it calls |
+| `percall` | `tottime` or `cumtime` divided by `ncalls` |
+
+Sort by `cumtime` to find the expensive part of *your* program, and by
+`tottime` to find the function that burns the time at the bottom of the call
+chain.
+
+### Reading the result
+
+`add_distance` takes 2.6 of 3.0 seconds. Inside it, `indexing.py:__getitem__`
+was called 164,880 times: that is `ride.loc[...]`, three times per row. Each
+`.loc` access with a scalar runs through pandas' indexing machinery, which checks
+the arguments, looks up the label and only then returns one number. That costs
+a few microseconds, and 165,000 times a few microseconds is the whole runtime.
+
+And `find_brake_events`, the loop everyone suspected? It does not even appear
+near the top. It takes 4 milliseconds, because it loops over a NumPy array and
+not over the DataFrame.
+
+### Profiling only part of a program
+
+The command line version also profiles the imports, which is noise. To profile
+just one function and keep only the lines from your own file, use `cProfile`
+and `pstats` in code:
+
+```python
+import cProfile
+import pstats
+
+import ride_report
+
+with cProfile.Profile() as profiler:
+    ride_report.main()
+
+stats = pstats.Stats(profiler).strip_dirs()
+stats.sort_stats("cumtime").print_stats("ride_report")   # only lines from our file
+stats.sort_stats("tottime").print_stats(8)               # top 8 overall
+```
+
+```text
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.000    0.000    2.821    2.821 ride_report.py:57(main)
+        1    0.113    0.113    2.757    2.757 ride_report.py:23(add_distance)
+        1    0.000    0.000    0.044    0.044 ride_report.py:17(load_ride)
+        1    0.000    0.000    0.010    0.010 ride_report.py:48(mode_summary)
+        1    0.004    0.004    0.004    0.004 ride_report.py:34(find_brake_events)
+```
+
+This is the view to put on a slide or into a report: five lines, one of which
+is the problem.
+
+### The fix
+
+The distance is a cumulative sum of speed times time step. pandas can do that
+in one call over the whole column:
+
+```python
+def add_distance(ride):
+    """Distance travelled in metres, integrated from speed and time."""
+    dt = ride["timestamp"].diff().fillna(0.0)
+    v = ride["speed_kmh"] / 3.6
+    ride["distance_m"] = (v * dt).cumsum()
+    return ride
+```
+
+The result is the same to the last digit. The runtime, measured without the
+profiler:
+
+| `add_distance` | Time |
+|---|---|
+| Loop with `.loc` | 546 ms |
+| `diff` and `cumsum` | 1.6 ms |
+
+That is a factor of about 350, from changing four lines. No process pool, no
+Numba, no extra dependency.
+
+### Profile again
+
+After a fix, profile again: the ranking has changed.
+
+```text
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.000    0.000    0.077    0.077 ride_report.py:54(main)
+        1    0.000    0.000    0.049    0.049 ride_report.py:17(load_ride)
+        1    0.000    0.000    0.012    0.012 ride_report.py:45(mode_summary)
+        1    0.006    0.006    0.006    0.006 ride_report.py:31(find_brake_events)
+        1    0.000    0.000    0.003    0.003 ride_report.py:23(add_distance)
+```
+
+Now `read_csv` inside `load_ride` is the largest item, and the whole analysis
+takes less time than `import pandas` (about 0.2 to 0.3 seconds). There is
+nothing left that parallelization could improve. Had you started with Numba on
+`find_brake_events`, you would have sped up 4 ms of a 3 second program.
+
+### Things to know about cProfile
+
+- **The profiler slows the program down.** Here 0.55 seconds became 2.6
+  seconds, because the profiler adds a little cost to every single function
+  call, and this code makes many of them. The ranking is reliable, the absolute
+  numbers are not. Measure speedups without the profiler, for example with
+  `time.perf_counter()` or `timeit`.
+- **It measures functions, not lines.** A long function shows up as one entry.
+  If you need line by line timing, split the function or use
+  [line_profiler](https://github.com/pyutils/line_profiler).
+- **Compiled code is a black box.** Time spent inside NumPy, pandas' C parser
+  or VTK appears as one built-in call. That is usually enough: it tells you
+  that the time is not in your Python code.
+- **Worker processes are not profiled.** With `multiprocessing`, cProfile only
+  sees the main process waiting for results. Profile the worker function on its
+  own, in a single process.
+
+:::tip A graphical view
+`python -m cProfile -o ride.prof ride_report.py` saves the result to a file.
+[SnakeViz](https://jiffyclub.github.io/snakeviz/) (`pip install snakeviz`, then
+`snakeviz ride.prof`) shows it in the browser as a diagram, where the width of
+each block is its share of the runtime.
+:::
+
 ## Choosing the Right Approach
 
 ```mermaid

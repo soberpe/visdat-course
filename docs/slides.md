@@ -15,7 +15,7 @@ or click to move through a deck, and press <kbd>F</kbd> for full screen.
 | 4 | [Data Processing & 2D Visualization](pathname:///decks/04-data-processing.html) | pandas, data quality, calibration, integration, Matplotlib, colour maps, HDF5 |
 | 6 | [3D Visualization](pathname:///decks/06-visualization.html) | VTK, meshio, PyVista |
 | 7 | [User Interfaces](pathname:///decks/07-user-interfaces.html) | Qt, PyQt6, signals and slots, PyVista in Qt |
-| 11 | [Build Systems & Parallelization](pathname:///decks/11-advanced-topics.html) | CMake, the GIL, multiprocessing, Numba, final assignment |
+| 11 | [Build Systems & Parallelization](pathname:///decks/11-advanced-topics.html) | CMake, the GIL, multiprocessing, Numba, profiling, final assignment |
 
 The number of a deck is the session it belongs to. The sessions in between
 are workshops and work sessions, which are described in the script.
